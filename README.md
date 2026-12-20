@@ -33,6 +33,7 @@ repos:
     rev: v2.1.0   # a tag or commit
     hooks:
       - id: rm-cmake-comments-check   # fail on comments
+        language_version: python3.12  # needs 3.12+; drop if pre-commit already runs on it
       # - id: rm-cmake-comments       # or strip them
 ```
 

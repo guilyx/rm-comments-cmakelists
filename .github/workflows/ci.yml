@@ -53,5 +53,5 @@ jobs:
               hooks:
                 - id: rm-cmake-comments
           CFG
-          uvx pre-commit run --all-files || true
+          uvx --python 3.12 pre-commit run --all-files || true
           test "$(cat CMakeLists.txt)" = "project(p)"
