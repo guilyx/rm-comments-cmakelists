@@ -1,0 +1,20 @@
+# Use from another repo's .pre-commit-config.yaml:
+#   - repo: https://github.com/guilyx/rm-comments-cmakelists
+#     rev: v2.1.0
+#     hooks:
+#       - id: rm-cmake-comments-check   # fail if CMake files have comments
+#       # or: - id: rm-cmake-comments   # strip them
+- id: rm-cmake-comments
+  name: remove CMake comments
+  description: Strip comments from CMakeLists.txt and *.cmake files in place.
+  entry: rm-cmake-comments --in-place
+  language: python
+  files: (^|/)(CMakeLists\.txt|[^/]+\.cmake)$
+  require_serial: false
+
+- id: rm-cmake-comments-check
+  name: check CMake files have no comments
+  description: Fail if CMakeLists.txt or *.cmake files contain comments; changes nothing.
+  entry: rm-cmake-comments --check
+  language: python
+  files: (^|/)(CMakeLists\.txt|[^/]+\.cmake)$

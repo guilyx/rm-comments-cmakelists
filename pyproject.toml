@@ -1,32 +1,53 @@
-[build-system]
-requires = ["setuptools>=69"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "rm-cmake-comments"
-version = "2.0.0"
+version = "2.1.0"
 description = "Remove comments from CMake files without breaking strings or bracket arguments."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Erwin Lejeune" }]
-requires-python = ">=3.10"
-dependencies = []
+requires-python = ">=3.12"
+dependencies = ["rich>=13.7"]
+keywords = ["cmake", "comments", "cli", "pre-commit", "lexer"]
+classifiers = [
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Build Tools",
+  "Typing :: Typed",
+]
 
-[project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5"]
+[project.urls]
+Repository = "https://github.com/guilyx/rm-comments-cmakelists"
+Changelog = "https://github.com/guilyx/rm-comments-cmakelists/blob/master/CHANGELOG.md"
 
 [project.scripts]
 rm-cmake-comments = "rm_cmake_comments.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[dependency-groups]
+dev = ["pytest>=8", "hypothesis>=6.100", "mypy>=1.10", "ruff>=0.5"]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "rm_cmake_comments"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["--strict-markers"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT", "C4"]

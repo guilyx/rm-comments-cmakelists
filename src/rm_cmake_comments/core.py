@@ -9,13 +9,11 @@ Grammar reference: cmake-language(7), sections "Comments", "Bracket
 Argument", "Quoted Argument" and "Escape Sequences".
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from enum import Enum
 
-__all__ = ["CMakeSyntaxError", "Kind", "Segment", "scan", "strip_comments"]
+__all__ = ["COMMENTS", "CMakeSyntaxError", "Kind", "Segment", "scan", "strip_comments"]
 
 
 class Kind(Enum):
@@ -26,7 +24,7 @@ class Kind(Enum):
     BRACKET_COMMENT = "bracket_comment"  # #[==[ ... ]==]
 
 
-COMMENTS = (Kind.LINE_COMMENT, Kind.BRACKET_COMMENT)
+COMMENTS: frozenset[Kind] = frozenset({Kind.LINE_COMMENT, Kind.BRACKET_COMMENT})
 
 
 @dataclass(frozen=True)
@@ -100,10 +98,13 @@ def scan(text: str) -> list[Segment]:
                 kind = Kind.LINE_COMMENT
             segments.append(Segment(kind, text[i:end], line))
 
-        elif c == "[" and (i == 0 or text[i - 1] in _TOKEN_BREAK) and _BRACKET_OPEN.match(text, i):
-            m = _BRACKET_OPEN.match(text, i)
+        elif (
+            c == "["
+            and (i == 0 or text[i - 1] in _TOKEN_BREAK)
+            and (opening := _BRACKET_OPEN.match(text, i))
+        ):
             flush_code(i)
-            end = find_close(m.group(1), m.end(), "bracket argument", line)
+            end = find_close(opening.group(1), opening.end(), "bracket argument", line)
             segments.append(Segment(Kind.BRACKET_ARG, text[i:end], line))
 
         else:

@@ -1,6 +1,8 @@
 """Remove comments from CMake files, safely."""
 
-from .core import CMakeSyntaxError, Kind, Segment, scan, strip_comments
+from importlib.metadata import version
 
-__all__ = ["CMakeSyntaxError", "Kind", "Segment", "scan", "strip_comments"]
-__version__ = "2.0.0"
+from .core import COMMENTS, CMakeSyntaxError, Kind, Segment, scan, strip_comments
+
+__all__ = ["COMMENTS", "CMakeSyntaxError", "Kind", "Segment", "scan", "strip_comments"]
+__version__ = version("rm-cmake-comments")

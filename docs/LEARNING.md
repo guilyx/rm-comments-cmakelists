@@ -14,15 +14,19 @@ flowchart LR
   S --> T[Segments that round-trip]
   T --> R[strip_comments<br/>line clean-up]
   R --> O[Oracle test: cmake -P<br/>before == after]
+  R --> P[Properties: idempotent,<br/>round-trip, Hypothesis]
+  R --> CLI[CLI: --check / --diff<br/>exit 0/1/2, pre-commit]
 ```
 
-- **Scanner / state machine**: one pass, one decision per character. [`scan()`](../src/rm_cmake_comments/core.py#L52)
-- **Quoted arguments**: `"..."`, where `\"` doesn't close. [core.py#L79](../src/rm_cmake_comments/core.py#L79)
-- **Comments**: `#` to end of line, or `#[=*[ ... ]=*]`. [core.py#L89](../src/rm_cmake_comments/core.py#L89)
-- **Bracket arguments**: `[=*[ ... ]=*]`, only at the start of an argument. [core.py#L44-L49](../src/rm_cmake_comments/core.py#L44-L49), [#L103](../src/rm_cmake_comments/core.py#L103)
-- **Escapes**: `\#` is a literal hash. [core.py#L72](../src/rm_cmake_comments/core.py#L72)
-- **Lossless segments**: joining every segment gives the input back, so stripping = dropping two kinds. [core.py#L123](../src/rm_cmake_comments/core.py#L123)
+- **Scanner / state machine**: one pass, one decision per character. [`scan()`](../src/rm_cmake_comments/core.py#L50)
+- **Quoted arguments**: `"..."`, where `\"` doesn't close. [core.py#L77](../src/rm_cmake_comments/core.py#L77)
+- **Comments**: `#` to end of line, or `#[=*[ ... ]=*]`. [core.py#L87](../src/rm_cmake_comments/core.py#L87)
+- **Bracket arguments**: `[=*[ ... ]=*]`, only at the start of an argument. [core.py#L41-L47](../src/rm_cmake_comments/core.py#L41-L47), [#L100](../src/rm_cmake_comments/core.py#L100)
+- **Escapes**: `\#` is a literal hash. [core.py#L70](../src/rm_cmake_comments/core.py#L70)
+- **Lossless segments**: joining every segment gives the input back, so stripping = dropping two kinds. [core.py#L124](../src/rm_cmake_comments/core.py#L124)
 - **Differential testing**: run the real `cmake -P` on input and output and compare. [tests/test_cli.py](../tests/test_cli.py)
+- **Property-based testing**: Hypothesis generates inputs; the tests state what must always hold. [tests/test_properties.py](../tests/test_properties.py)
+- **A CLI that CI can trust**: `--check`, `--diff`, exit codes 0/1/2, a pre-commit hook. [cli.py#L31](../src/rm_cmake_comments/cli.py#L31), [.pre-commit-hooks.yaml](../.pre-commit-hooks.yaml)
 
 ## Flashcards
 
@@ -105,6 +109,36 @@ flowchart LR
 </details>
 
 <details>
+<summary><b>Q:</b> What is a property-based test, and which properties does this repo check?</summary>
+
+**A:** Instead of hand-picking inputs, you state a rule and let a library (Hypothesis) generate hundreds of inputs and shrink any failure to a minimal one. Here: the scanner round-trips *any* text or raises `CMakeSyntaxError`; stripping is idempotent (`f(f(x)) == f(x)`); no comment survives; quoted and bracket arguments come out unchanged and in order; and `cmake -P` prints the same thing before and after on generated programs. See `tests/test_properties.py`.
+</details>
+
+<details>
+<summary><b>Q:</b> Why is idempotence the right property for a formatter-like tool?</summary>
+
+**A:** Running it twice must change nothing the second time. If it doesn't hold, a pre-commit hook would keep "fixing" the same file forever, and `--check` right after `-i` would still fail. It's cheap to test and catches subtle bugs like leaving a stray space that the next pass trims.
+</details>
+
+<details>
+<summary><b>Q:</b> Why exit codes 0 / 1 / 2, and not just 0 / 1?</summary>
+
+**A:** CI has to tell "the files need cleaning" (1, a lint failure you fix) apart from "the tool couldn't run" (2: missing file, CMake that doesn't parse, bad flags). `ruff check` uses the same contract (0 clean, 1 violations, 2 abnormal exit), and `argparse` already exits 2 on bad usage. See `class Exit` in `cli.py`.
+</details>
+
+<details>
+<summary><b>Q:</b> What did <code>mypy --strict</code> catch in this refactor?</summary>
+
+**A:** `Path.read_text(newline="")`: the `newline` argument only exists from Python 3.13, and the project supports 3.12. Tests on 3.13 would have passed; users on 3.12 would have crashed. The fix opens the file with `path.open(newline="")`. Strict mode also forces every function, including tests, to be annotated.
+</details>
+
+<details>
+<summary><b>Q:</b> How does a repo publish a pre-commit hook, and why two hooks here?</summary>
+
+**A:** A `.pre-commit-hooks.yaml` at the repo root lists hooks: `id`, `entry` (the command), `language` (here `python`: pre-commit installs the package in its own venv) and a `files` regex. `rm-cmake-comments` fixes files (`-i`), `rm-cmake-comments-check` only fails. CI runs the published hook against a scratch repo to prove it works.
+</details>
+
+<details>
 <summary><b>Q (LeetCode 722, "Remove Comments"):</b> how would you adapt this scanner to C++ <code>//</code> and <code>/* */</code>?</summary>
 
 **A:** Same shape, other states: code, `//` comment (until newline), `/* */` block (until `*/`, not nested), plus string and char literals so `"//"` survives (722 ignores literals; real code can't). The trap in 722 is a block comment that joins two lines: `a/*x\n*/b` becomes `ab`, which is why you build the current line across iterations.
@@ -118,12 +152,12 @@ flowchart LR
 
 ## Try it yourself
 
-1. Add `--stats` that prints how many comments and lines were removed.
-   <details><summary>Hint</summary>Count segments with <code>s.kind in COMMENTS</code> from <code>scan()</code>.</details>
+1. Split the comment count `--check` prints into line comments and bracket comments.
+   <details><summary>Hint</summary><code>process()</code> in <code>cli.py</code> already counts <code>s.kind in COMMENTS</code>; count each <code>Kind</code> instead.</details>
 2. Add a `--keep-license-header` flag that keeps the first comment block of the file.
    <details><summary>Hint</summary>Walk segments from the start; keep comments until you meet a CODE segment that isn't only whitespace.</details>
-3. Write a property test: for random mixes of the fixture's lines, `scan()` must round-trip and `strip_comments` must be idempotent (`f(f(x)) == f(x)`).
-   <details><summary>Hint</summary>Hypothesis' <code>st.lists(st.sampled_from(lines))</code> is enough; no need for a CMake grammar generator.</details>
+3. Make `--check` print GitHub Actions annotations (`::error file=...,line=...::...`) so comments show up inline on a pull request.
+   <details><summary>Hint</summary>Each <code>Segment</code> has a <code>line</code>. Add <code>--format github</code> next to <code>--color</code>, and write a test that parses the output.</details>
 4. Support `.cmake.in` templates where `@VAR@` appears, and a `#cmakedefine` line that must NOT be removed.
    <details><summary>Hint</summary>That's a <code>configure_file</code> input, not CMake code: add a mode that treats lines starting with <code>#cmakedefine</code> as CODE.</details>
 5. Port the scanner to strip C++ comments (LeetCode 722), including string and char literals.
@@ -135,4 +169,6 @@ flowchart LR
 - Robert Nystrom, *Crafting Interpreters*, chapter 4 "Scanning". https://craftinginterpreters.com/scanning.html
 - Aho, Lam, Sethi, Ullman, *Compilers: Principles, Techniques, and Tools* (the Dragon Book), chapter 3 "Lexical Analysis".
 - Python's own scanner, the `tokenize` module: https://docs.python.org/3/library/tokenize.html
+- Hypothesis documentation: https://hypothesis.readthedocs.io/
+- pre-commit, "Creating new hooks": https://pre-commit.com/#creating-new-hooks
 - LeetCode 722, Remove Comments: https://leetcode.com/problems/remove-comments/
