@@ -1,15 +1,19 @@
 # Some comments
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.16)
 
-# Some comments
-project(hello)
+project(hello) # trailing comment
+set(REPO_URL "https://example.com/hello#readme") # kept
 
+#[[ A bracket comment
+    can span several lines. ]]
 add_subdirectory(libhello)
 
 set(SRCS
-    main.c
+    main.c   # the entry point
+    # util.c is not ready yet
     )
 add_executable(main ${SRCS})
+file(WRITE notes.txt [=[ step #1: build ]=])
 
-# Et pour que l'exécutable fonctionne, il faut lui indiquer la bibliothèque dont il dépend
+# Lier l'exécutable à sa bibliothèque
 target_link_libraries(main hello)

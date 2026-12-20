@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+# CRLF test input must stay byte-exact
+tests/fixtures/** -text
